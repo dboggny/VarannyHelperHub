@@ -1,0 +1,291 @@
+============================================================
+ VARANNY HELPER HUB - Cheat Sheet
+============================================================
+
+A local web GUI that starts/stops varanny.exe and lets you
+edit varanny.json via a form (no JSON brackets, no editor).
+
+Reachable at:
+  http://localhost:5000        (on the host machine)
+  http://<host-ip>:5000        (from phone or other devices)
+
+The server uses a raw TCP listener - NOT Windows' http.sys
+service. This means no urlacl reservations, no admin to run,
+no "netsh http" stuff to debug.
+
+
+============================================================
+ FILES (all live in C:\VarannyHelperHub)
+============================================================
+
+VarannyHelperHub.ps1         The web server / GUI / JSON editor
+LaunchVarannyHelperHub.bat   Daily launcher (no UAC)
+Setup.ps1                    One-time permissions setup
+RunSetup.bat                 Launcher for Setup (triggers UAC)
+CHEAT-SHEET.txt              This file
+
+
+============================================================
+ INITIAL INSTALL (do once per machine)
+============================================================
+
+1. Install PowerShell 7 from the Microsoft Store.
+   (Search "PowerShell" - the blue icon app by Microsoft.)
+
+2. Create folder: C:\VarannyHelperHub
+
+3. Copy all the files into that folder.
+
+4. Unblock all files (Mark-of-the-Web from download).
+   Open ANY PowerShell window and run:
+
+       Get-ChildItem C:\VarannyHelperHub\* | Unblock-File
+
+   Alternative: right-click each file -> Properties ->
+   check "Unblock" at the bottom -> OK.
+
+5. Double-click RunSetup.bat.
+   Click YES on the UAC prompt.
+   Wait for "Setup complete."
+
+   What Setup does (and ONLY this):
+     - Grants your user Modify on varanny.json so the GUI
+       can save edits without admin.
+     - Adds a Windows Firewall rule for port 5000 on all
+       three profiles (Domain/Private/Public).
+
+   Setup does NOT touch http.sys, urlacl, or any system
+   service. You should only need to run it once.
+
+6. Double-click LaunchVarannyHelperHub.bat.
+   Open browser to http://localhost:5000.
+
+
+============================================================
+ DAILY USE
+============================================================
+
+Start the helper hub:
+   Double-click LaunchVarannyHelperHub.bat
+   (No UAC, no prompts.)
+
+Stop the helper hub:
+   Close the PowerShell window (X button).
+   The script releases the port cleanly.
+
+Start/stop varanny itself:
+   Use the buttons in the web UI.
+
+
+============================================================
+ EDITING varanny.json
+============================================================
+
+Via the GUI (recommended):
+   1. Click "Stop Varanny" if it's running
+   2. Click "Edit varanny.json"
+   3. Do any of the following:
+        - Change values in the form
+        - Click "+ Add Modem" to append a new blank modem
+        - Click the red "Delete this modem" button on any
+          modem you want gone
+   4. Click "Save Changes" when done
+   5. Click "Start Varanny"
+
+   Note: Add and Delete preserve your pending field edits.
+   You won't lose work by editing then clicking Add/Delete.
+
+Per-modem fields:
+   Name      Free-form label (must be unique)
+   Type      "fm" for VARA FM, "hf" for VARA HF (lowercase)
+   Cmd       Full path to VARAFM.exe or VARA.exe
+   Config    Full path to the per-modem .ini file
+   Port      VARA TCP port (8300 for FM, 8400 for HF default)
+
+   Multiple modems can share the same Port - only one
+   runs at a time, so they can't collide.
+
+CAT / Rig Control (optional, per-modem):
+   CAT Port    Hamlib rigctld listening port (default 4532)
+   Dialect     Almost always "hamlib"
+   CAT Cmd     Full path to rigctld.exe
+   CAT Args    Hamlib args, e.g. "-m 3071 -r COM5 -s 19200 -t 4532"
+
+   To DISABLE CAT for a modem: leave CAT Cmd blank.
+   The whole CatCtrl block is omitted from the saved JSON
+   so varanny doesn't try to start rigctld for that modem.
+
+Via Notepad (advanced):
+   - Path: C:\Program Files\varanny-windows-amd64\varanny.json
+   - Stop varanny first.
+   - Back up the file before editing.
+
+
+============================================================
+ BACKUPS
+============================================================
+
+Before any manual edit to varanny.json:
+   Copy varanny.json to varanny.json.bak in the same folder.
+   (The GUI doesn't auto-backup. Notepad edits should.)
+
+Worth backing up periodically (OneDrive, USB, zip, anywhere):
+   - C:\VarannyHelperHub\                     (entire folder)
+   - C:\Program Files\varanny-windows-amd64\  (varanny + its json)
+   - Your VARA and VARA FM folders            (.ini files)
+   - Your VARAC config folders
+
+If your machine dies, these copies get you back on a new
+machine within an hour.
+
+
+============================================================
+ HEADLESS / AUTOSTART (Task Scheduler)
+============================================================
+
+If you want the helper hub to start at boot without you
+logging in:
+
+1. Run RunSetup.bat once while you have a screen and
+   keyboard, so the user has the file permissions needed.
+
+2. Press Win + R, type:  taskschd.msc   then Enter.
+
+3. Right pane: click "Create Task..."
+   (NOT "Create Basic Task" - the advanced one.)
+
+4. GENERAL tab:
+     Name: Varanny Helper Hub
+     Select "Run whether user is logged on or not"
+     (You do NOT need "Run with highest privileges" -
+      Setup already pre-granted what's needed.)
+
+5. TRIGGERS tab -> New:
+     Begin the task: At startup
+     OK
+
+6. ACTIONS tab -> New:
+     Action:           Start a program
+     Program/script:   pwsh
+     Add arguments:    -ExecutionPolicy Bypass -File "C:\VarannyHelperHub\VarannyHelperHub.ps1"
+     Start in:         C:\VarannyHelperHub
+     OK
+
+7. SETTINGS tab:
+     Uncheck "Stop the task if it runs longer than 3 days"
+
+8. Click OK. Windows prompts for your Windows password
+   once (so it can run the task without you logged in).
+
+9. To start it now without rebooting:
+     Right-click the task -> Run
+
+Notes:
+   - The script runs invisibly. No window. The web GUI is
+     your only interface.
+   - To stop: open Task Scheduler, right-click the task,
+     click "End."
+   - To disable temporarily: right-click -> Disable.
+
+
+============================================================
+ WIFI AP AUTO-START (ITLEC app)
+============================================================
+
+For field use, you want the WiFi access point running
+before the helper hub starts.
+
+The ITLEC "WiFi Hotspot (Access Point)" app has a built-in
+toggle:
+        "Start Wi-Fi hotspot at Computer Startup"
+
+Find it in the app's settings. Enable it. Done.
+
+
+============================================================
+ TROUBLESHOOTING
+============================================================
+
+Console shows red "Request error: Exception calling Read..."
+or "Unable to read data from the transport connection..."
+   HARMLESS. Modern browsers (especially Safari on iOS)
+   open speculative TCP connections in the background that
+   they never actually use. The listener waits up to 15
+   seconds for an HTTP request, times out, throws.
+   Does not affect anything you actually clicked.
+   Real requests show up as "HH:MM:SS  GET /path" or
+   "POST /path" lines in dark gray.
+
+Phone can't reach the helper hub
+   Watch the PowerShell window while the phone tries to load
+   the page. If a "GET /" line appears, the request reached
+   the server (different problem). If nothing appears, the
+   request was blocked before reaching the server.
+   Things to check:
+     - Phone IS on the same network as the laptop
+     - URL is http://<laptop-ip>:5000  NOT  localhost
+       (localhost only works on the laptop itself)
+     - The laptop IPs are printed in the PowerShell window
+       when the server starts - use one of those
+     - iOS: make sure you typed "http://" explicitly, Safari
+       likes to "help" by switching to https://
+
+SmartScreen warns about a .bat file
+   Normal first-run for unsigned scripts. Click Run.
+   To suppress future warnings on that specific file:
+   uncheck "Always ask before opening this file" in the
+   dialog before clicking Run.
+
+GUI shows "No modems in varanny.json yet"
+   Either varanny.json is missing, or its structure isn't
+   what the script expects. Open it in Notepad and confirm
+   it has a "Modems" array at the top level. The expected
+   shape is:
+       {
+         "Port": 8273,
+         "Modems": [ { ... }, { ... } ]
+       }
+
+Save fails / "Access is denied" writing varanny.json
+   RunSetup.bat wasn't run, OR the user account changed.
+   Double-click RunSetup.bat.
+
+Port 5000 already in use
+   Something else (another web server, a service) grabbed
+   the port. Either stop the other process or edit
+   VarannyHelperHub.ps1 and change:
+       $Script:Port = 5000
+   to a different number, then re-run Setup.ps1 so the
+   firewall rule covers the new port.
+
+Bluetooth PAN doesn't work in the field
+   Expected. iPhone's Personal Hotspot requires active
+   cellular service to even enable. With no internet,
+   use the ITLEC WiFi AP instead. The laptop hosts the WiFi
+   network; the iPhone joins it; no cellular needed.
+
+
+============================================================
+ NETWORK QUICK REFERENCE
+============================================================
+
+Home WiFi:     Phone and laptop on same router. Use the
+               laptop's home WiFi IP from the PowerShell
+               window.
+
+Windows Mobile Hotspot / ITLEC WiFi AP:
+               Laptop hosts a WiFi network. Phone joins.
+               Use the laptop's IP on the AP interface.
+
+Bluetooth PAN: iPhone shares cellular to laptop via
+               Bluetooth. Requires cellular service.
+               Use laptop's 172.20.10.x address.
+
+The Windows Firewall rule Setup creates covers ALL three
+profiles (Domain, Private, Public) - so changing networks
+doesn't break things.
+
+
+============================================================
+ END
+============================================================
